@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import session from "express-session";
 import db from "./db.js";
+import { categorizeTransaction } from "./categories.js";
 
 const app = express();
 const serverDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -217,10 +218,261 @@ app.get("/api/accounts/:accountNumber/:routingNumber", async (req, res) => {
       [accountNumber, routingNumber]
     );
 
-    return res.json({ account: accountResult.rows[0], transactions: transactionsResult.rows });
+    const transactions = transactionsResult.rows.map((transaction) => ({
+      ...transaction,
+      category: categorizeTransaction(transaction),
+    }));
+
+    return res.json({ account: accountResult.rows[0], transactions });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: "Could not load this account." });
+  }
+});
+
+// ---------- money transfers ----------
+
+const MAX_TRANSFER = 1000000;
+
+// parse a dollar amount like "25" or "25.50"; returns cents-safe string or null
+function parseAmount(raw) {
+  const text = String(raw ?? "").trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const value = Number(text);
+  if (!(value > 0) || value > MAX_TRANSFER) return null;
+  return value.toFixed(2);
+}
+
+function lastFour(accountNumber) {
+  return `••${String(accountNumber).slice(-4)}`;
+}
+
+// transfer money from one of the signed-in user's accounts to any account in the system
+app.post("/api/transfers", async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: "Sign in to transfer money." });
+  }
+
+  const fromAccount = String(req.body.from_account_number ?? "").trim();
+  const fromRouting = String(req.body.from_routing_number ?? "").trim();
+  const toAccount = String(req.body.to_account_number ?? "").trim();
+  const toRouting = String(req.body.to_routing_number ?? "").trim();
+  const amount = parseAmount(req.body.amount);
+
+  if (!fromAccount || !fromRouting) {
+    return res.status(400).json({ error: "Choose the account to transfer from." });
+  }
+  if (!/^\d{1,20}$/.test(toAccount) || !/^\d{9}$/.test(toRouting)) {
+    return res.status(400).json({ error: "Enter a valid recipient account number and 9-digit routing number." });
+  }
+  if (fromAccount === toAccount && fromRouting === toRouting) {
+    return res.status(400).json({ error: "Choose two different accounts." });
+  }
+  if (!amount) {
+    return res.status(400).json({ error: `Enter an amount between $0.01 and $${MAX_TRANSFER.toLocaleString("en-US")}.` });
+  }
+
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+
+    // lock both accounts in a consistent order so concurrent transfers can't deadlock
+    const locked = await client.query(
+      `SELECT account_number, routing_number, user_id, account_name, balance
+       FROM accounts
+       WHERE (account_number = $1 AND routing_number = $2)
+          OR (account_number = $3 AND routing_number = $4)
+       ORDER BY account_number, routing_number
+       FOR UPDATE`,
+      [fromAccount, fromRouting, toAccount, toRouting]
+    );
+
+    const source = locked.rows.find(
+      (row) => row.account_number === fromAccount && row.routing_number === fromRouting
+    );
+    const destination = locked.rows.find(
+      (row) => row.account_number === toAccount && row.routing_number === toRouting
+    );
+
+    if (!source || source.user_id !== req.session.userId) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Source account not found." });
+    }
+    if (!destination) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Recipient account not found. Check the account and routing numbers." });
+    }
+
+    const debit = await client.query(
+      `UPDATE accounts SET balance = balance - $1
+       WHERE account_number = $2 AND routing_number = $3 AND balance >= $1
+       RETURNING balance`,
+      [amount, fromAccount, fromRouting]
+    );
+    if (!debit.rows[0]) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "Insufficient funds for this transfer." });
+    }
+
+    await client.query(
+      `UPDATE accounts SET balance = balance + $1
+       WHERE account_number = $2 AND routing_number = $3`,
+      [amount, toAccount, toRouting]
+    );
+
+    const ownTransfer = destination.user_id === req.session.userId;
+    const outgoingLabel = ownTransfer
+      ? `Transfer to ${destination.account_name}`
+      : `Transfer to ${lastFour(toAccount)}`;
+    const incomingLabel = ownTransfer
+      ? `Transfer from ${source.account_name}`
+      : `Transfer from ${lastFour(fromAccount)}`;
+
+    const outgoing = await client.query(
+      `INSERT INTO transactions (account_number, routing_number, transaction_type, amount,
+                                 location_of_purchase, category, transfer_destination_account)
+       VALUES ($1, $2, 'transfer', $3, $4, 'transfer', $5)
+       RETURNING transaction_id, transaction_date`,
+      [fromAccount, fromRouting, amount, outgoingLabel, toAccount]
+    );
+    await client.query(
+      `INSERT INTO transactions (account_number, routing_number, transaction_type, amount,
+                                 location_of_purchase, category)
+       VALUES ($1, $2, 'deposit', $3, $4, 'transfer')`,
+      [toAccount, toRouting, amount, incomingLabel]
+    );
+
+    await client.query("COMMIT");
+
+    return res.status(201).json({
+      transfer: {
+        transaction_id: outgoing.rows[0].transaction_id,
+        transaction_date: outgoing.rows[0].transaction_date,
+        amount,
+        from_account_number: fromAccount,
+        to_account_number: toAccount,
+        description: outgoingLabel,
+      },
+      from_balance: debit.rows[0].balance,
+    });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error(err);
+    return res.status(500).json({ error: "Could not complete the transfer." });
+  } finally {
+    client.release();
+  }
+});
+
+// recent transfers sent from the signed-in user's accounts
+app.get("/api/transfers", async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: "Sign in to view your transfers." });
+  }
+
+  try {
+    const { rows } = await db.query(
+      `SELECT t.transaction_id, t.account_number, a.account_name, t.amount,
+              t.location_of_purchase AS description, t.transfer_destination_account,
+              t.transaction_date
+       FROM transactions t
+       JOIN accounts a
+         ON a.account_number = t.account_number AND a.routing_number = t.routing_number
+       WHERE a.user_id = $1 AND t.transaction_type = 'transfer'
+       ORDER BY t.transaction_date DESC NULLS LAST, t.transaction_id DESC
+       LIMIT 20`,
+      [req.session.userId]
+    );
+    return res.json({ transfers: rows });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: "Could not load your transfers." });
+  }
+});
+
+// ---------- transaction categories and spending insights ----------
+
+// spending grouped by category (based on place of purchase) and by month
+// query: ?days=30|90|365 (omit for all time) &account=&routing= (omit for all accounts)
+app.get("/api/insights", async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: "Sign in to view your insights." });
+  }
+
+  const days = req.query.days ? Number(req.query.days) : null;
+  if (days !== null && (!Number.isInteger(days) || days < 1 || days > 3650)) {
+    return res.status(400).json({ error: "Choose a valid time period." });
+  }
+  const account = req.query.account ? String(req.query.account) : null;
+  const routing = req.query.routing ? String(req.query.routing) : null;
+  if ((account && !routing) || (!account && routing)) {
+    return res.status(400).json({ error: "Provide both account and routing numbers." });
+  }
+
+  try {
+    const params = [req.session.userId];
+    let filters = "";
+    if (account) {
+      params.push(account, routing);
+      filters += ` AND t.account_number = $${params.length - 1} AND t.routing_number = $${params.length}`;
+    }
+    if (days) {
+      params.push(days);
+      filters += ` AND t.transaction_date >= CURRENT_TIMESTAMP - make_interval(days => $${params.length})`;
+    }
+
+    const { rows } = await db.query(
+      `SELECT t.transaction_type, t.amount, t.location_of_purchase, t.category, t.transaction_date
+       FROM transactions t
+       JOIN accounts a
+         ON a.account_number = t.account_number AND a.routing_number = t.routing_number
+       WHERE a.user_id = $1${filters}`,
+      params
+    );
+
+    const byCategory = new Map();
+    const byMonth = new Map();
+    let spending = 0;
+    let income = 0;
+
+    for (const row of rows) {
+      const amount = Number(row.amount);
+      if (row.transaction_type === "deposit") {
+        if (row.category !== "transfer") income += amount;
+        continue;
+      }
+      if (row.transaction_type !== "withdrawal") continue; // transfers are not spending
+
+      const category = categorizeTransaction(row);
+      spending += amount;
+
+      const cat = byCategory.get(category) ?? { category, total: 0, count: 0 };
+      cat.total += amount;
+      cat.count += 1;
+      byCategory.set(category, cat);
+
+      if (row.transaction_date) {
+        const month = new Date(row.transaction_date).toISOString().slice(0, 7);
+        byMonth.set(month, (byMonth.get(month) ?? 0) + amount);
+      }
+    }
+
+    const round = (n) => Math.round(n * 100) / 100;
+    const categories = [...byCategory.values()]
+      .map((c) => ({ ...c, total: round(c.total), share: spending ? round(c.total / spending) : 0 }))
+      .sort((a, b) => b.total - a.total);
+    const monthly = [...byMonth.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, total]) => ({ month, total: round(total) }));
+
+    return res.json({
+      totals: { spending: round(spending), income: round(income), purchases: categories.reduce((n, c) => n + c.count, 0) },
+      categories,
+      monthly,
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: "Could not load your insights." });
   }
 });
 
@@ -237,6 +489,8 @@ app.get(
     "/register",
     "/accounts",
     "/accounts/overview",
+    "/transfers",
+    "/insights",
     "/accounts/:accountNumber/:routingNumber",
   ],
   sendReactApp

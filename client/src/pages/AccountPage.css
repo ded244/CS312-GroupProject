@@ -83,6 +83,28 @@
   margin: 0 0 18px;
 }
 
+.account-details__transactions-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 18px;
+}
+
+.account-details__transactions-header h2 {
+  margin: 0;
+}
+
+.account-details__insights-link {
+  color: var(--primary-accent);
+  text-decoration: none;
+}
+
+.account-details__insights-link:hover {
+  text-decoration: underline;
+}
+
 .account-details__list {
   display: grid;
   gap: 8px;
