@@ -27,7 +27,6 @@ function Header() {
           <a href="/accounts" aria-current={path === "/accounts" ? "page" : undefined}>
             Accounts
           </a>
-          <span>Payments</span>
           <a href="/transfers" aria-current={path === "/transfers" ? "page" : undefined}>
             Transfers
           </a>
