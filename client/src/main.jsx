@@ -1,22 +1,30 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import HomePage from "./pages/HomePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
+import RegisterPage from "./pages/RegisterPage.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
 import AccountOverview from "./pages/AccountOverview.jsx";
 import "./style.css";
 
+const PUBLIC_PATHS = ["/", "/login", "/register"];
+
 /* header */
 function Header() {
-  const showNavigation = !["/", "/login"].includes(window.location.pathname);
+  const path = window.location.pathname;
+  const showNavigation = !PUBLIC_PATHS.includes(path);
+  const brandHref = showNavigation ? "/accounts" : "/";
 
   return (
     <header className="site-header">
-      <a href="/accounts" className="site-header__brand" aria-label="Accounts home">
+      <a href={brandHref} className="site-header__brand" aria-label="Home">
         <img src="/bank.png" alt="" />
       </a>
       {showNavigation && (
         <nav className="site-header__nav" aria-label="Main navigation">
-          <a href="/accounts" aria-current="page">Accounts</a>
+          <a href="/accounts" aria-current={path === "/accounts" ? "page" : undefined}>
+            Accounts
+          </a>
           <span>Payments</span>
           <span>Transfers</span>
           <span>Statements</span>
@@ -38,17 +46,35 @@ function App() {
 function AppContent() {
   const path = window.location.pathname;
 
-  if (path === "/" || path === "/login") {
+  if (path === "/") {
+    return <HomePage />;
+  }
+  if (path === "/login") {
     return <LoginPage />;
+  }
+  if (path === "/register") {
+    return <RegisterPage />;
   }
   if (path === "/accounts") {
     return <AccountOverview />;
   }
+
   const accountPath = path.match(/^\/accounts\/([^/]+)\/([^/]+)\/?$/);
   if (accountPath) {
-    return <AccountPage accountNumber={decodeURIComponent(accountPath[1])} routingNumber={decodeURIComponent(accountPath[2])} />;
+    return (
+      <AccountPage
+        accountNumber={decodeURIComponent(accountPath[1])}
+        routingNumber={decodeURIComponent(accountPath[2])}
+      />
+    );
   }
-  return <main><h1>Page not found</h1><a href="/login">Return to login</a></main>;
+
+  return (
+    <main>
+      <h1>Page not found</h1>
+      <a href="/">Return to home</a>
+    </main>
+  );
 }
 
 createRoot(document.getElementById("root")).render(<App />);
