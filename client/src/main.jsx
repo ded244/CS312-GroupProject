@@ -34,6 +34,8 @@ function Header() {
           <a href="/insights" aria-current={path === "/insights" ? "page" : undefined}>
             Insights
           </a>
+          <span>Settings</span>
+          <a href="/login">Logout</a>
         </nav>
       )}
     </header>
