@@ -5,6 +5,8 @@ import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import AccountPage from "./pages/AccountPage.jsx";
 import AccountOverview from "./pages/AccountOverview.jsx";
+import TransferPage from "./pages/TransferPage.jsx";
+import InsightsPage from "./pages/InsightsPage.jsx";
 import "./style.css";
 
 const PUBLIC_PATHS = ["/", "/login", "/register"];
@@ -25,9 +27,15 @@ function Header() {
           <a href="/accounts" aria-current={path === "/accounts" ? "page" : undefined}>
             Accounts
           </a>
-          <span>Payments</span>
-          <span>Transfers</span>
+          <a href="/transfers" aria-current={path === "/transfers" ? "page" : undefined}>
+            Transfers
+          </a>
           <span>Statements</span>
+          <a href="/insights" aria-current={path === "/insights" ? "page" : undefined}>
+            Insights
+          </a>
+          <span>Settings</span>
+          <a href="/login">Logout</a>
         </nav>
       )}
     </header>
@@ -57,6 +65,12 @@ function AppContent() {
   }
   if (path === "/accounts") {
     return <AccountOverview />;
+  }
+  if (path === "/transfers") {
+    return <TransferPage />;
+  }
+  if (path === "/insights") {
+    return <InsightsPage />;
   }
 
   const accountPath = path.match(/^\/accounts\/([^/]+)\/([^/]+)\/?$/);

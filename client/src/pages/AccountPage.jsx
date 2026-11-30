@@ -62,7 +62,15 @@ export default function AccountPage({ accountNumber, routingNumber }) {
             </section>
           </div>
           <section className="account-details__transactions" aria-labelledby="transaction-heading">
-            <h2 id="transaction-heading">Recent Transactions</h2>
+            <div className="account-details__transactions-header">
+              <h2 id="transaction-heading">Recent Transactions</h2>
+              <a
+                className="account-details__insights-link"
+                href={`/insights?account=${encodeURIComponent(details.account.account_number)}&routing=${encodeURIComponent(details.account.routing_number)}`}
+              >
+                View spending insights
+              </a>
+            </div>
             {details.transactions.length === 0 ? (
               <p>No transactions for this account yet.</p>
             ) : (
