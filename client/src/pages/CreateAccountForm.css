@@ -1,0 +1,216 @@
+.create-account {
+  max-width: 800px;
+  margin-bottom: 25px;
+  padding: 18px 20px;
+  border: 2px solid #666;
+  border-radius: 15px;
+  background: #fff;
+}
+
+.create-account__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.create-account__title {
+  margin: 0;
+  color: #444;
+  font-size: 25px;
+  font-weight: 600;
+}
+
+.create-account__subtitle {
+  margin: 6px 0 0;
+  color: #555;
+  font-size: 14px;
+}
+
+.create-account__toggle-btn {
+  padding: 10px 16px;
+  border: 2px solid #666;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.create-account__toggle-btn:hover,
+.create-account__toggle-btn:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.create-account__form {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #ccc;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.create-account__grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 15px;
+}
+
+.create-account__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.create-account__label {
+  color: #444;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.create-account__input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 2px solid #666;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font-size: 16px;
+}
+
+.create-account__input:focus {
+  outline: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.create-account__currency-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.create-account__currency-symbol {
+  position: absolute;
+  left: 12px;
+  color: #555;
+  font-size: 16px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.create-account__input--currency {
+  padding-left: 26px;
+}
+
+.create-account__type-group {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+}
+
+.create-account__type-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: 2px solid #666;
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.create-account__type-option:hover,
+.create-account__type-option:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.create-account__type-option--active {
+  background: #f2f2f2;
+  box-shadow: inset 0 0 0 1px #444;
+}
+
+.create-account__type-name {
+  font-size: 18px;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.create-account__type-desc {
+  margin-top: 6px;
+  color: #555;
+  font-size: 14px;
+}
+
+.create-account__message {
+  margin: 0;
+  font-size: 14px;
+}
+
+.create-account__message--error {
+  color: var(--error-accent);
+}
+
+.create-account__message--success {
+  color: #2e6b3e;
+  font-weight: 500;
+}
+
+.create-account__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.create-account__cancel-btn,
+.create-account__submit-btn {
+  padding: 10px 18px;
+  border: 2px solid #666;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.create-account__cancel-btn {
+  background: #fff;
+  color: #555;
+}
+
+.create-account__submit-btn {
+  background: #444;
+  border-color: #444;
+  color: #fff;
+}
+
+.create-account__cancel-btn:hover,
+.create-account__submit-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.create-account__submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .create-account__header {
+    flex-wrap: wrap;
+  }
+
+  .create-account__grid,
+  .create-account__type-group {
+    grid-template-columns: 1fr;
+  }
+}

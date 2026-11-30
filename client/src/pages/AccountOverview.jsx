@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import CreateAccountForm from "./CreateAccountForm.jsx";
 import "./AccountOverview.css";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -13,7 +14,10 @@ export default function AccountOverview() {
 
     async function loadAccounts() {
       try {
-        const response = await fetch("/api/accounts", { signal: controller.signal });
+        const response = await fetch("/api/accounts", {
+          credentials: "include",
+          signal: controller.signal,
+        });
         const result = await response.json();
 
         if (!response.ok) {
@@ -34,10 +38,29 @@ export default function AccountOverview() {
     return () => controller.abort();
   }, []);
 
+  function handleAccountCreated(newAccount) {
+    setAccounts((prevAccounts) => {
+      const exists = prevAccounts.some(
+        (acc) =>
+          acc.account_number === newAccount.account_number &&
+          acc.routing_number === newAccount.routing_number
+      );
+      return exists ? prevAccounts : [...prevAccounts, newAccount];
+    });
+  }
+
   return (
     <main className="account-overview">
       <h1 className="account-overview__page-title">Account Overview</h1>
-      <section className="account-overview__accounts" id="accounts" aria-label="Your accounts" aria-busy={loading}>
+
+      <CreateAccountForm onAccountCreated={handleAccountCreated} />
+
+      <section
+        className="account-overview__accounts"
+        id="accounts"
+        aria-label="Your accounts"
+        aria-busy={loading}
+      >
         <h2 className="account-overview__section-title">Your accounts</h2>
         {loading && <p role="status">Loading accounts...</p>}
         {error && <p className="account-overview__error" role="alert">{error}</p>}
