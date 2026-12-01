@@ -80,7 +80,7 @@ export default function RegisterPage() {
 
   return (
     <form className="login-form" onSubmit={handleSubmit} noValidate>
-      <img src="/logo.png" alt="Bank logo" />
+      <img src="/bank.png" alt="Bank logo" />
       <p>Create your banking account</p>
 
       <div className="form-group">
