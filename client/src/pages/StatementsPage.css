@@ -1,0 +1,155 @@
+.statements-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 20px 60px;
+}
+
+.statements-page__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 18px 0 28px;
+}
+
+.statements-page__heading h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 400;
+}
+
+.statements-page__heading p {
+  margin: 8px 0 0;
+  color: #626262;
+}
+
+.statements-page__card {
+  margin-bottom: 20px;
+  border: 2px solid #292929;
+  border-radius: 28px;
+  padding: 22px 24px;
+}
+
+.statements-page__filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  max-width: 700px;
+}
+
+.statements-page__field {
+  display: grid;
+  gap: 8px;
+}
+
+.statements-page__field label {
+  font-size: 18px;
+}
+
+.statements-page__field select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid #666;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+}
+
+.statements-page__field select:focus {
+  outline: 2px solid var(--primary-accent);
+  outline-offset: 1px;
+}
+
+.statements-page__download {
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--primary-accent);
+  color: var(--white);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.statements-page__download:hover:not(:disabled) {
+  background: #135fa3;
+}
+
+.statements-page__download:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.statements-page__activity h2 {
+  margin: 0 0 18px;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.statements-page__table-wrap {
+  overflow-x: auto;
+}
+
+.statements-page table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.statements-page th,
+.statements-page td {
+  padding: 13px 12px;
+  border-bottom: 1px solid #d5d5d5;
+  vertical-align: middle;
+}
+
+.statements-page th {
+  color: #555;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.statements-page td {
+  font-size: 15px;
+}
+
+.statements-page tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.statements-page__amount {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.statements-page td.statements-page__amount {
+  font-weight: 600;
+}
+
+.statements-page td.statements-page__amount.is-credit {
+  color: #238344;
+}
+
+.statements-page__category {
+  text-transform: capitalize;
+}
+
+.statements-page__error {
+  color: var(--error-accent);
+}
+
+@media (max-width: 650px) {
+  .statements-page__heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .statements-page__filters {
+    grid-template-columns: 1fr;
+  }
+
+  .statements-page__card {
+    padding: 18px 16px;
+  }
+}
