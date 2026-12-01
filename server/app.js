@@ -93,6 +93,91 @@ app.post("/api/login", async (req, res) => {
   }
 });
 
+app.get("/api/settings", async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: "Sign in to view your settings." });
+  }
+
+  try {
+    const { rows } = await db.query(
+      `SELECT user_id, first_name, last_name
+       FROM users
+       WHERE user_id = $1`,
+      [req.session.userId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: "User not found." });
+    return res.json({ profile: rows[0] });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: "Could not load your settings." });
+  }
+});
+
+app.patch("/api/settings/profile", async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: "Sign in to update your settings." });
+  }
+
+  const firstName = String(req.body.first_name ?? "").trim();
+  const lastName = String(req.body.last_name ?? "").trim();
+  if (!firstName || !lastName || firstName.length > 50 || lastName.length > 50) {
+    return res.status(400).json({ error: "Enter a first and last name, each 50 characters or fewer." });
+  }
+
+  try {
+    const { rows } = await db.query(
+      `UPDATE users
+       SET first_name = $1, last_name = $2
+       WHERE user_id = $3
+       RETURNING user_id, first_name, last_name`,
+      [firstName, lastName, req.session.userId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: "User not found." });
+    return res.json({ success: true, profile: rows[0] });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: "Could not update your name." });
+  }
+});
+
+app.patch("/api/settings/password", async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: "Sign in to update your password." });
+  }
+
+  const currentPassword = String(req.body.current_password ?? "");
+  const newPassword = String(req.body.new_password ?? "");
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ error: "Enter your current and new password." });
+  }
+  if (newPassword.length < 8 || newPassword.length > 255) {
+    return res.status(400).json({ error: "Your new password must be between 8 and 255 characters." });
+  }
+
+  try {
+    const currentUser = await db.query(
+      `SELECT user_id
+       FROM users
+       WHERE user_id = $1 AND "password" = $2`,
+      [req.session.userId, currentPassword]
+    );
+    if (!currentUser.rows[0]) {
+      return res.status(400).json({ error: "Your current password is incorrect." });
+    }
+
+    await db.query(
+      `UPDATE users
+       SET "password" = $1
+       WHERE user_id = $2`,
+      [newPassword, req.session.userId]
+    );
+    return res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: "Could not update your password." });
+  }
+});
+
 // helper function to generate a random 10-digit account number
 function generateAccountNumber() {
   let digits = "";
@@ -390,6 +475,55 @@ app.get("/api/transfers", async (req, res) => {
   }
 });
 
+app.get("/api/statements", async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: "Sign in to view your statements." });
+  }
+
+  const days = req.query.days ? Number(req.query.days) : null;
+  if (days !== null && (!Number.isInteger(days) || days < 1 || days > 3650)) {
+    return res.status(400).json({ error: "Choose a valid statement period." });
+  }
+  const account = req.query.account ? String(req.query.account) : null;
+  const routing = req.query.routing ? String(req.query.routing) : null;
+  if ((account && !routing) || (!account && routing)) {
+    return res.status(400).json({ error: "Provide both account and routing numbers." });
+  }
+
+  try {
+    const params = [req.session.userId];
+    let filters = "";
+    if (account) {
+      params.push(account, routing);
+      filters += ` AND t.account_number = $${params.length - 1} AND t.routing_number = $${params.length}`;
+    }
+    if (days) {
+      params.push(days);
+      filters += ` AND t.transaction_date >= CURRENT_TIMESTAMP - make_interval(days => $${params.length})`;
+    }
+
+    const { rows } = await db.query(
+      `SELECT t.transaction_id, t.transaction_type, t.amount, t.location_of_purchase,
+              t.category, t.transaction_date, t.account_number, t.routing_number,
+              a.account_name
+       FROM transactions t
+       JOIN accounts a
+         ON a.account_number = t.account_number AND a.routing_number = t.routing_number
+       WHERE a.user_id = $1${filters}
+       ORDER BY t.transaction_date DESC NULLS LAST, t.transaction_id DESC`,
+      params
+    );
+    const transactions = rows.map((transaction) => ({
+      ...transaction,
+      category: categorizeTransaction(transaction),
+    }));
+    return res.json({ transactions });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: "Could not load your statements." });
+  }
+});
+
 // ---------- transaction categories and spending insights ----------
 
 // spending grouped by category (based on place of purchase) and by month
@@ -490,6 +624,8 @@ app.get(
     "/accounts",
     "/accounts/overview",
     "/transfers",
+    "/statements",
+    "/settings",
     "/insights",
     "/accounts/:accountNumber/:routingNumber",
   ],
